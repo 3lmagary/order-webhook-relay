@@ -16,3 +16,30 @@ class UserPublic(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class StoreCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+
+
+class StoreCreatedResponse(BaseModel):
+    id: int
+    name: str
+    api_key: str
+
+
+class WebhookOrderCreate(BaseModel):
+    external_order_id: str = Field(min_length=1, max_length=100)
+    customer_name: str = Field(min_length=1, max_length=120)
+    amount: float = Field(gt=0)
+
+
+class WebhookOrderResponse(BaseModel):
+    id: int
+    store_id: int
+    idempotency_key: str
+    external_order_id: str
+    customer_name: str
+    amount: float
+    status: str
+    duplicate: bool

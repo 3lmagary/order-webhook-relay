@@ -1,17 +1,19 @@
 from datetime import datetime, timedelta, timezone
+import hashlib
 import os
 from pathlib import Path
+import secrets
 
 import bcrypt
 from dotenv import load_dotenv
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 import jwt
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import User
+from app.models import Store, User
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
@@ -68,3 +70,29 @@ def get_current_user(
     if user is None:
         raise HTTPException(status_code=401, detail="User Not Found")
     return user
+
+
+def generate_api_key() -> str:
+    """Generate a high-entropy random API key for a store."""
+    return f"whk_{secrets.token_urlsafe(32)}"
+
+
+def hash_api_key(raw_key: str) -> str:
+    """Hash an API key deterministically with SHA-256 for fast DB lookup."""
+    return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
+
+
+def get_store_by_api_key(
+    x_api_key: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> Store:
+    """
+    حارس الـ Webhook: يتحقق من X-API-Key ويرجع المتجر الحقيقي من PostgreSQL.
+    """
+    if not x_api_key:
+        raise HTTPException(status_code=401, detail="Missing API Key.")
+    key_hash = hash_api_key(x_api_key)
+    store_key = db.scalar(select(Store).where(Store.api_key_hash == key_hash))
+    if store_key is None:
+        raise HTTPException(status_code=401, detail="Invalid API Key.")
+    return store_key
