@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Order &amp; Webhook Relay API — العرض التفاعلي</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-dark: #059669;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --info: #38bdf8;
+      --info-soft: rgba(56, 189, 248, 0.14);
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: radial-gradient(circle at top, #13223a 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.7;
+      padding: 24px 16px 48px;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    header {
+      text-align: center;
+      padding: 8px 0 4px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.96rem;
+      margin-top: 6px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+    }
+
+    /* 3-Station Architecture Flow */
+    .flow-title {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    .flow-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .station {
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+    }
+
+    .station.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+      transform: translateY(-2px);
+    }
+
+    .station.blocked {
+      border-color: var(--warn);
+      box-shadow: 0 0 0 3px var(--warn-soft);
+    }
+
+    .station-name {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .station-desc {
+      font-size: 0.84rem;
+      color: var(--muted);
+      min-height: 38px;
+    }
+
+    .flow-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      font-size: 1.25rem;
+      font-weight: 700;
+      padding: 0 2px;
+    }
+
+    /* Stepper Header */
+    .stepper-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .progress-label {
+      font-size: 0.88rem;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .step-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .pill.current {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #042f2e;
+    }
+
+    .pill.done {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .progress-bar {
+      height: 6px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-dark), var(--accent));
+      width: 16.66%;
+      transition: width 0.3s ease;
+    }
+
+    .step-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .step-explain {
+      color: #cbd5e1;
+      font-size: 0.98rem;
+      margin-bottom: 18px;
+    }
+
+    .action-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #042f2e;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 22px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #34d399;
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .btn-nav {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 16px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-nav:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .nav-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Visual Verdict & Cards */
+    .result-area {
+      margin-top: 18px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .result-area.visible {
+      display: flex;
+    }
+
+    .verdict {
+      border-radius: 12px;
+      padding: 14px 16px;
+      border: 1.5px solid transparent;
+    }
+
+    .verdict.ok {
+      background: var(--accent-soft);
+      border-color: rgba(16, 185, 129, 0.45);
+    }
+
+    .verdict.warn {
+      background: var(--warn-soft);
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    .verdict.danger {
+      background: var(--danger-soft);
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .verdict-title {
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 4px;
+    }
+
+    .verdict-body {
+      font-size: 0.92rem;
+      color: #e2e8f0;
+    }
+
+    .info-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+
+    .kv-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .kv-value {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .ltr {
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-block;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface-2);
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.82rem;
+      background: rgba(15, 23, 42, 0.55);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      background: var(--info-soft);
+      color: var(--info);
+    }
+
+    .status-pill.processed {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 18px;
+    }
+
+    summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 600;
+      user-select: none;
+    }
+
+    pre {
+      margin-top: 12px;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      color: #cbd5e1;
+      font-size: 0.82rem;
+      overflow-x: auto;
+      direction: ltr;
+      text-align: left;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    @media (max-width: 720px) {
+      .flow-grid {
+        grid-template-columns: 1fr;
+      }
+      .flow-arrow {
+        transform: rotate(-90deg);
+        padding: 2px 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge">تطبيق حي على FastAPI + PostgreSQL</div>
+      <h1>Order &amp; Webhook Relay API</h1>
+      <p class="subtitle">جولة تفاعلية خطوة بخطوة: التوثيق، مفاتيح المتاجر، منع تكرار الطلبات، وحماية IDOR</p>
+    </header>
+
+    <!-- 3-Station Architecture Flow -->
+    <section class="card" aria-label="رحلة الطلب">
+      <div class="flow-title">مسار العملية الحالية لحظة بلحظة</div>
+      <div class="flow-grid">
+        <div class="station" id="st-browser">
+          <div class="station-name">1. المتصفح / المتجر</div>
+          <div class="station-desc" id="st-browser-desc">في انتظار تنفيذ الخطوة الأولى...</div>
+        </div>
+        <div class="flow-arrow">&larr;</div>
+        <div class="station" id="st-server">
+          <div class="station-name">2. سيرفر FastAPI</div>
+          <div class="station-desc" id="st-server-desc">الحراس جاهزين لفحص التوكن والمفاتيح.</div>
+        </div>
+        <div class="flow-arrow">&larr;</div>
+        <div class="station" id="st-db">
+          <div class="station-name">3. قاعدة البيانات PostgreSQL</div>
+          <div class="station-desc" id="st-db-desc">جداول users و stores و webhook_orders جاهزة.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Guided Stepper -->
+    <main class="card">
+      <div class="stepper-top">
+        <div class="progress-label" id="progress-label">الخطوة 1 من 6</div>
+        <div class="step-pills" id="step-pills"></div>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+
+      <h2 class="step-title" id="step-title"></h2>
+      <p class="step-explain" id="step-explain"></p>
+
+      <div class="action-row">
+        <button class="btn-primary" id="primary-btn" type="button"></button>
+      </div>
+
+      <div class="result-area" id="result-area">
+        <div class="verdict" id="verdict-box">
+          <div class="verdict-title" id="verdict-title"></div>
+          <div class="verdict-body" id="verdict-body"></div>
+        </div>
+        <div id="visual-card-host"></div>
+      </div>
+
+      <div class="nav-footer">
+        <button class="btn-nav" id="prev-btn" type="button">السابق</button>
+        <button class="btn-nav" id="next-btn" type="button">التالي</button>
+      </div>
+    </main>
+
+    <!-- Collapsible Raw Technical Details Drawer -->
+    <details id="raw-drawer">
+      <summary>التفاصيل التقنية (HTTP الخام)</summary>
+      <pre id="raw-http">لم يتم إرسال أي طلب للسيرفر بعد.</pre>
+    </details>
+  </div>
+
+  <script>
+    const state = {
+      currentStep: 0,
+      completed: new Set(),
+      ahmedToken: null,
+      ahmedUser: null,
+      saraToken: null,
+      storeId: null,
+      storeName: null,
+      apiKey: null,
+      idemKey: null,
+      orderId: null,
+    };
+
+    const stBrowser = document.getElementById("st-browser");
+    const stServer = document.getElementById("st-server");
+    const stDb = document.getElementById("st-db");
+    const stBrowserDesc = document.getElementById("st-browser-desc");
+    const stServerDesc = document.getElementById("st-server-desc");
+    const stDbDesc = document.getElementById("st-db-desc");
+
+    const progressLabel = document.getElementById("progress-label");
+    const progressFill = document.getElementById("progress-fill");
+    const stepPills = document.getElementById("step-pills");
+    const stepTitle = document.getElementById("step-title");
+    const stepExplain = document.getElementById("step-explain");
+    const primaryBtn = document.getElementById("primary-btn");
+    const resultArea = document.getElementById("result-area");
+    const verdictBox = document.getElementById("verdict-box");
+    const verdictTitle = document.getElementById("verdict-title");
+    const verdictBody = document.getElementById("verdict-body");
+    const visualCardHost = document.getElementById("visual-card-host");
+    const prevBtn = document.getElementById("prev-btn");
+    const nextBtn = document.getElementById("next-btn");
+    const rawHttp = document.getElementById("raw-http");
+
+    function updateStations(browserText, serverText, dbText, mode = "active") {
+      stBrowserDesc.textContent = browserText;
+      stServerDesc.textContent = serverText;
+      stDbDesc.textContent = dbText;
+      [stBrowser, stServer, stDb].forEach((el) => {
+        el.classList.remove("active", "blocked");
+        if (mode === "blocked") {
+          el.classList.add("blocked");
+        } else {
+          el.classList.add("active");
+        }
+      });
+    }
+
+    function showVerdict(kind, title, body) {
+      resultArea.classList.add("visible");
+      verdictBox.className = "verdict " + kind;
+      verdictTitle.textContent = title;
+      verdictBody.textContent = body;
+    }
+
+    function renderKvCard(items) {
+      const card = document.createElement("div");
+      card.className = "info-card";
+      items.forEach(([label, value, isLtr]) => {
+        const box = document.createElement("div");
+        const l = document.createElement("div");
+        l.className = "kv-label";
+        l.textContent = label;
+        const v = document.createElement("div");
+        v.className = isLtr ? "kv-value ltr" : "kv-value";
+        v.textContent = String(value);
+        box.appendChild(l);
+        box.appendChild(v);
+        card.appendChild(box);
+      });
+      visualCardHost.replaceChildren(card);
+    }
+
+    function renderOrdersTable(orders) {
+      const table = document.createElement("table");
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      ["رقم الطلب", "العميل", "المبلغ", "رقم المتجر الخارجي", "الحالة"].forEach((h) => {
+        const th = document.createElement("th");
+        th.textContent = h;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      orders.slice(0, 6).forEach((ord) => {
+        const tr = document.createElement("tr");
+        const tdId = document.createElement("td");
+        tdId.textContent = "#" + ord.id;
+
+        const tdCustomer = document.createElement("td");
+        tdCustomer.textContent = ord.customer_name;
+
+        const tdAmount = document.createElement("td");
+        tdAmount.textContent = ord.amount + " EGP";
+
+        const tdExt = document.createElement("td");
+        tdExt.className = "ltr";
+        tdExt.textContent = ord.external_order_id;
+
+        const tdStatus = document.createElement("td");
+        const pill = document.createElement("span");
+        pill.className = "status-pill" + (ord.status === "processed" ? " processed" : "");
+        pill.textContent = ord.status;
+        tdStatus.appendChild(pill);
+
+        [tdId, tdCustomer, tdAmount, tdExt, tdStatus].forEach((td) => tr.appendChild(td));
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      visualCardHost.replaceChildren(table);
+    }
+
+    async function apiCall(method, url, headers = {}, body = null) {
+      const fetchOpts = { method, headers: { ...headers } };
+      if (body !== null) {
+        fetchOpts.headers["Content-Type"] = "application/json";
+        fetchOpts.body = JSON.stringify(body);
+      }
+      const res = await fetch(url, fetchOpts);
+      let data = null;
+      const text = await res.text();
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = { raw: text };
+      }
+
+      const safeHeaders = { ...fetchOpts.headers };
+      if (safeHeaders.Authorization) {
+        safeHeaders.Authorization = "Bearer " + safeHeaders.Authorization.slice(7, 22) + "...";
+      }
+      if (safeHeaders["X-API-Key"]) {
+        safeHeaders["X-API-Key"] = safeHeaders["X-API-Key"].slice(0, 12) + "...";
+      }
+
+      rawHttp.textContent =
+        method + " " + url + " -> HTTP " + res.status + "\n\n" +
+        "Headers:\n" + JSON.stringify(safeHeaders, null, 2) + "\n\n" +
+        (body ? "Request Body:\n" + JSON.stringify(body, null, 2) + "\n\n" : "") +
+        "Response Body:\n" + JSON.stringify(data, null, 2);
+
+      return { status: res.status, ok: res.ok, data };
+    }
+
+    async function ensureUser(username, password) {
+      const reg = await apiCall("POST", "/register", {}, { username, password });
+      if (reg.status !== 201 && reg.status !== 409) {
+        throw new Error("فشل إنشاء الحساب: HTTP " + reg.status);
+      }
+      const login = await apiCall("POST", "/login", {}, { username, password });
+      if (!login.ok) {
+        throw new Error("فشل تسجيل الدخول: HTTP " + login.status);
+      }
+      return login.data.access_token;
+    }
+
+    const steps = [
+      {
+        title: "1. تسجيل حساب أحمد واستلام كارنيه الدخول (JWT)",
+        explain:
+          "هنا أحمد بينشئ حساب ويسجل دخول عشان ياخد توكن JWT موقّع. السيرفر بيشفر الباسورد بـ bcrypt ومبيرجعش أي بيانات حساسة.",
+        btnLabel: "سجّل دخول أحمد وهات بياناته",
+        run: async () => {
+          updateStations(
+            "أحمد بيبعت اسم المستخدم والباسورد لـ /register ثم /login.",
+            "bcrypt بيتحقق من الباسورد و PyJWT بيوقع كارنيه الدخول.",
+            "جدول users بيتحقق من الحساب ومبيرجعش password_hash."
+          );
+          const token = await ensureUser("demo_ahmed", "DemoPass123!");
+          const me = await apiCall("GET", "/me", { Authorization: "Bearer " + token });
+          if (!me.ok) {
+            showVerdict("danger", "تعذر قراءة الحساب", "السيرفر رجّع كود " + me.status);
+            return;
+          }
+          state.ahmedToken = token;
+          state.ahmedUser = me.data;
+          state.completed.add(0);
+          showVerdict(
+            "ok",
+            "تم الدخول بنجاح بكارنيه JWT حقيقي",
+            "السيرفر اتأكد من التوكن وجاب حساب أحمد من PostgreSQL من غير ما يكشف password_hash."
+          );
+          renderKvCard([
+            ["صاحب الكارنيه", me.data.username, true],
+            ["رقم المستخدم (ID)", "#" + me.data.id, true],
+            ["حالة الكارنيه", "ساري وموقّع HS256", false],
+          ]);
+        },
+      },
+      {
+        title: "2. إنشاء متجر وتوليد مفتاح API Key (يظهر مرة واحدة)",
+        explain:
+          "المتجر الخارجي أو n8n مينفعش يدخل بباسورد أحمد. بنولّدله API Key خاص بالمتجر، وPostgreSQL بيحفظ هاش SHA-256 بتاعه بس.",
+        btnLabel: "أنشئ متجر أحمد وولّد API Key",
+        run: async () => {
+          if (!state.ahmedToken) {
+            showVerdict("warn", "نفّذ الخطوة 1 الأول", "لازم تسجل دخول أحمد الأول عشان ياخد JWT.");
+            return;
+          }
+          const storeName = "Ahmed Store " + new Date().toLocaleTimeString("en-GB");
+          updateStations(
+            "أحمد بيبعت اسم المتجر ومعاه كارنيه JWT في Authorization.",
+            "السيرفر بيولّد مفتاح whk_... ويحسب الهاش بـ SHA-256.",
+            "صف جديد بيتحفظ في جدول stores ومعاه api_key_hash فقط."
+          );
+          const res = await apiCall(
+            "POST",
+            "/stores",
+            { Authorization: "Bearer " + state.ahmedToken },
+            { name: storeName }
+          );
+          if (!res.ok) {
+            showVerdict("danger", "فشل إنشاء المتجر", "السيرفر رجّع كود " + res.status);
+            return;
+          }
+          state.storeId = res.data.id;
+          state.storeName = res.data.name;
+          state.apiKey = res.data.api_key;
+          state.completed.add(1);
+          showVerdict(
+            "ok",
+            "المتجر جاهز ومفتاح API Key طلع مرة واحدة",
+            "احفظ المفتاح ده لمتجر Shopify أو n8n — الداتابيز محتفظة بالهاش بس ومفيش نسخة صريحة جواها."
+          );
+          renderKvCard([
+            ["اسم المتجر", res.data.name, false],
+            ["رقم المتجر", "#" + res.data.id, true],
+            ["المفتاح السري (مرة واحدة)", res.data.api_key.slice(0, 22) + "...", true],
+          ]);
+        },
+      },
+      {
+        title: "3. استلام طلب Webhook جديد لأول مرة (201 Created)",
+        explain:
+          "دلوقتي المتجر الخارجي بيبعت أوردر على /webhooks/orders ومعاه X-API-Key و Idempotency-Key فريد عشان نميز الطلب ده.",
+        btnLabel: "ابعت أوردر Webhook جديد",
+        run: async () => {
+          if (!state.apiKey) {
+            showVerdict("warn", "نفّذ الخطوة 2 الأول", "لازم تنشئ المتجر وتاخد API Key الأول.");
+            return;
+          }
+          state.idemKey = "demo-ord-" + Date.now();
+          updateStations(
+            "المتجر بيبعت طلب جديد مع X-API-Key و Idempotency-Key.",
+            "حارس API Key بيفحص الهاش، وبعدين يحفظ الأوردر كـ received.",
+            "جدول webhook_orders بيضيف الصف الأول بنجاح."
+          );
+          const res = await apiCall(
+            "POST",
+            "/webhooks/orders",
+            {
+              "X-API-Key": state.apiKey,
+              "Idempotency-Key": state.idemKey,
+            },
+            {
+              external_order_id: "SHP-" + String(Date.now()).slice(-5),
+              customer_name: "Mona Hassan",
+              amount: 450.0,
+            }
+          );
+          if (res.status !== 201) {
+            showVerdict("danger", "تعذر تسجيل الطلب", "السيرفر رجّع كود " + res.status);
+            return;
+          }
+          state.orderId = res.data.id;
+          state.completed.add(2);
+          showVerdict(
+            "ok",
+            "تم استلام الطلب وحفظه لأول مرة (201 Created)",
+            "الصف اتسجل في PostgreSQL ومفتاح منع التكرار اتربط برقم المتجر."
+          );
+          renderKvCard([
+            ["رقم الأوردر عندنا", "#" + res.data.id, true],
+            ["مفتاح Idempotency", res.data.idempotency_key, true],
+            ["العميل والمبلغ", res.data.customer_name + " — " + res.data.amount + " EGP", true],
+            ["هل مكرر؟", "لا (duplicate: false)", false],
+          ]);
+        },
+      },
+      {
+        title: "4. محاكاة تقطيع الشبكة: إعادة إرسال نفس الطلب (Idempotency)",
+        explain:
+          "تخيّل Shopify أو n8n بعت نفس الرسالة تاني بنفس Idempotency-Key. السيرفر لازم يمنع التكرار ويرجّع نفس الطلب القديم بكود 200 OK.",
+        btnLabel: "أعد إرسال نفس الـ Webhook تاني",
+        run: async () => {
+          if (!state.apiKey || !state.idemKey) {
+            showVerdict("warn", "نفّذ الخطوة 3 الأول", "ابعت الأوردر الأول عشان نعيد إرساله.");
+            return;
+          }
+          updateStations(
+            "نفس المتجر بيعيد إرسال نفس Idempotency-Key مرة تانية.",
+            "السيرفر بيلقط IntegrityError، بيعمل rollback، ويرجّع 200 OK.",
+            "القيد المركّب uq_store_idempotency رفض إضافة صف تاني!",
+            "active"
+          );
+          const res = await apiCall(
+            "POST",
+            "/webhooks/orders",
+            {
+              "X-API-Key": state.apiKey,
+              "Idempotency-Key": state.idemKey,
+            },
+            {
+              external_order_id: "SHP-RETRY",
+              customer_name: "Mona Hassan",
+              amount: 450.0,
+            }
+          );
+          if (res.status !== 200 || !res.data.duplicate) {
+            showVerdict("danger", "نتيجة غير متوقعة", "كود الرد: " + res.status);
+            return;
+          }
+          state.completed.add(3);
+          showVerdict(
+            "ok",
+            "تم منع التكرار بنجاح — HTTP 200 OK (duplicate: true)",
+            "PostgreSQL منع تسجيل صف تاني، والسيرفر رجّع نفس الأوردر رقم #" + res.data.id + " عشان يطمن المتجر ويوقف الإعادة."
+          );
+          renderKvCard([
+            ["كود الرد", "200 OK (مش 201 ومش 500)", false],
+            ["رقم الأوردر المرجوع", "#" + res.data.id + " (نفس القديم)", false],
+            ["هل مكرر؟", "نعم (duplicate: true)", false],
+          ]);
+        },
+      },
+      {
+        title: "5. هجوم IDOR حي: سارة تحاول تعديل أوردر أحمد",
+        explain:
+          "سارة عندها حساب سليم وتوكن JWT حقيقي، لكن هتبعت PATCH تعدّل بيه حالة أوردر أحمد رقم #" + (state.orderId || "?") + ". شوف حماية الـ JOIN هترد بإيه.",
+        btnLabel: "نفّذ هجوم سارة على أوردر أحمد",
+        run: async () => {
+          if (!state.orderId) {
+            showVerdict("warn", "نفّذ الخطوة 3 الأول", "لازم يبقى في أوردر لأحمد الأول عشان نختبر الهجوم عليه.");
+            return;
+          }
+          updateStations(
+            "سارة بتبعت PATCH /orders/" + state.orderId + "/status بتوكن سارة.",
+            "استعلام PATCH بيعمل JOIN مع stores ويفحص owner_id == سارة.",
+            "الطلب ملك أحمد مش سارة -> الداتابيز رجّعت None والسيرفر صد الهجوم بـ 404.",
+            "blocked"
+          );
+          const saraToken = await ensureUser("demo_sara", "SaraPass123!");
+          state.saraToken = saraToken;
+          const attack = await apiCall(
+            "PATCH",
+            "/orders/" + state.orderId + "/status",
+            { Authorization: "Bearer " + saraToken },
+            { status: "failed" }
+          );
+          if (attack.status === 404) {
+            state.completed.add(4);
+            showVerdict(
+              "ok",
+              "تم صد هجوم IDOR بنجاح — HTTP 404 Not Found",
+              "رغم إن سارة معاها JWT سليم، الشرط المزدوج مع جدول stores منعها تماماً من لمس أوردر أحمد ومكشفش وجوده."
+            );
+            renderKvCard([
+              ["المهاجم", "demo_sara (حساب سليم)", true],
+              ["الهدف", "أوردر أحمد #" + state.orderId, false],
+              ["رد السيرفر", "404 Order not found", true],
+            ]);
+          } else {
+            showVerdict("danger", "تحذير أمني: الهجوم لم يُحظر!", "السيرفر رجّع كود " + attack.status);
+          }
+        },
+      },
+      {
+        title: "6. لوحة أحمد (المالك الحقيقي): تحديث الحالة وعرض الطلبات",
+        explain:
+          "أخيراً أحمد نفسه بيبعت PATCH لتحديث حالة طلبه إلى processed، وبعدين بنجيب جدول طلباته من GET /orders عشان نشوف النتيجة بعيننا.",
+        btnLabel: "حدّث الحالة لـ processed واعرض طلبات أحمد",
+        run: async () => {
+          if (!state.ahmedToken || !state.orderId) {
+            showVerdict("warn", "نفّذ الخطوات السابقة الأول", "لازم تسجّل دخول أحمد وتبعت أوردر الأول.");
+            return;
+          }
+          updateStations(
+            "أحمد (المالك) بيبعت PATCH بـ processed ثم GET /orders.",
+            "التحقق من owner_id نجح، والأوردر اتحدّث واتقري.",
+            "جدول webhook_orders حدّث الحالة إلى processed."
+          );
+          const patchRes = await apiCall(
+            "PATCH",
+            "/orders/" + state.orderId + "/status",
+            { Authorization: "Bearer " + state.ahmedToken },
+            { status: "processed" }
+          );
+          if (!patchRes.ok) {
+            showVerdict("danger", "فشل تحديث الحالة", "السيرفر رجّع كود " + patchRes.status);
+            return;
+          }
+          const listRes = await apiCall(
+            "GET",
+            "/orders",
+            { Authorization: "Bearer " + state.ahmedToken }
+          );
+          state.completed.add(5);
+          showVerdict(
+            "ok",
+            "تم التحديث بنجاح وأحمد شايف طلبات متاجره فقط",
+            "حالة الأوردر #" + state.orderId + " أصبحت processed، والجدول تحت جاي مباشرة من PostgreSQL."
+          );
+          if (Array.isArray(listRes.data)) {
+            renderOrdersTable(listRes.data);
+          }
+        },
+      },
+    ];
+
+    function renderStep() {
+      const idx = state.currentStep;
+      const step = steps[idx];
+      progressLabel.textContent = "الخطوة " + (idx + 1) + " من " + steps.length;
+      progressFill.style.width = (((idx + 1) / steps.length) * 100) + "%";
+      stepTitle.textContent = step.title;
+      stepExplain.textContent = step.explain;
+      primaryBtn.textContent = step.btnLabel;
+      primaryBtn.disabled = false;
+
+      prevBtn.disabled = idx === 0;
+      nextBtn.disabled = idx === steps.length - 1;
+
+      resultArea.classList.remove("visible");
+      visualCardHost.replaceChildren();
+
+      const pillEls = [];
+      for (let i = 0; i < steps.length; i++) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "pill";
+        if (i === idx) {
+          b.classList.add("current");
+        } else if (state.completed.has(i)) {
+          b.classList.add("done");
+        }
+        b.textContent = String(i + 1);
+        b.addEventListener("click", () => {
+          state.currentStep = i;
+          renderStep();
+        });
+        pillEls.push(b);
+      }
+      stepPills.replaceChildren(...pillEls);
+    }
+
+    primaryBtn.addEventListener("click", async () => {
+      primaryBtn.disabled = true;
+      try {
+        await steps[state.currentStep].run();
+      } catch (err) {
+        showVerdict("danger", "حصل خطأ غير متوقع", err.message || "تأكد إن السيرفر شغال");
+      } finally {
+        primaryBtn.disabled = false;
+        // Refresh step pill checkmarks without wiping the result box
+        const pills = stepPills.querySelectorAll(".pill");
+        pills.forEach((p, i) => {
+          p.classList.toggle("done", i !== state.currentStep && state.completed.has(i));
+        });
+      }
+    });
+
+    prevBtn.addEventListener("click", () => {
+      if (state.currentStep > 0) {
+        state.currentStep -= 1;
+        renderStep();
+      }
+    });
+
+    nextBtn.addEventListener("click", () => {
+      if (state.currentStep < steps.length - 1) {
+        state.currentStep += 1;
+        renderStep();
+      }
+    });
+
+    renderStep();
+  </script>
+</body>
+</html>

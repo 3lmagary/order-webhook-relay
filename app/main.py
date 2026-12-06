@@ -1,6 +1,7 @@
-from ast import stmt
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi.responses import HTMLResponse
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -29,6 +30,12 @@ from app.schemas import (
 )
 
 app = FastAPI(title="Order & Webhook Relay API")
+PLAYGROUND_PATH = Path(__file__).resolve().parent / "playground.html"
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def serve_playground():
+    return PLAYGROUND_PATH.read_text(encoding="utf-8")
 
 
 @app.get("/health")
