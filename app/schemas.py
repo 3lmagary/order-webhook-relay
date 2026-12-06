@@ -1,3 +1,6 @@
+from datetime import datetime
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -43,3 +46,20 @@ class WebhookOrderResponse(BaseModel):
     amount: float
     status: str
     duplicate: bool
+
+
+class OrderPublic(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    store_id: int
+    idempotency_key: str
+    external_order_id: str
+    customer_name: str
+    amount: float
+    status: str
+    created_at: datetime
+
+
+class OrderStatusUpdate(BaseModel):
+    status: Literal["received", "processed", "failed"]

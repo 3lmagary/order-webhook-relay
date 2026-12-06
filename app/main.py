@@ -1,4 +1,4 @@
-from os import dup
+from ast import stmt
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from sqlalchemy import select, text
@@ -18,6 +18,8 @@ from app.database import get_db
 from app.models import Store, User, WebhookOrder
 from app.schemas import (
     AuthRequest,
+    OrderPublic,
+    OrderStatusUpdate,
     StoreCreate,
     StoreCreatedResponse,
     TokenResponse,
@@ -130,3 +132,39 @@ def receive_order_webhook(
         )
         response.status_code = 200
         return _format_order_response(existing, duplicate=True)
+
+
+@app.get("/orders", response_model=list[OrderPublic])
+def list_my_orders(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = (
+        select(WebhookOrder)
+        .join(Store, WebhookOrder.store_id == Store.id)
+        .where(Store.owner_id == current_user.id)
+        .order_by(WebhookOrder.id.desc())
+    )
+    return db.scalars(stmt).all()
+
+@app.patch("/orders/{order_id}/status", response_model=OrderPublic)
+def update_order_status(
+    order_id: int,
+    payload: OrderStatusUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+
+    stmt = (
+        select(WebhookOrder)
+        .join(Store, WebhookOrder.store_id == Store.id)
+        .where(WebhookOrder.id == order_id, Store.owner_id == current_user.id)
+    )
+    order = db.scalar(stmt)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    order.status = payload.status
+    db.commit()
+    db.refresh(order)
+    return order
+    
