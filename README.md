@@ -4,6 +4,15 @@ A production-oriented backend service built with **FastAPI**, **SQLAlchemy 2.0**
 
 ---
 
+## Live Demo
+
+- **Interactive Playground (Arabic Walkthrough):** https://webhooks.3lmagary.com/
+- **API Docs (Swagger UI):** https://webhooks.3lmagary.com/docs
+- **Health Check:** https://webhooks.3lmagary.com/health
+- **Deployment:** AWS EC2 (Ubuntu Linux) + Docker Compose + Caddy Automatic HTTPS
+
+---
+
 ## Problem Solved
 
 Direct webhook connections (e.g., Shopify / WooCommerce / Salla -> `n8n`) commonly fail in three ways:
